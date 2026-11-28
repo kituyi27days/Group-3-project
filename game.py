@@ -1,6 +1,6 @@
 
 import json
-
+from collections import deque
 from board import save_board_state, create_board, print_board, SHIP, HIT
 from Computer import ComputerOpponent
 from PlayerAttack import PlayerAttack
@@ -25,15 +25,25 @@ computer = "Computer"
 class GameController:
 
     def __init__(self):
-        self.turn = player
+        self.turn_queue = deque([player, computer])
+        self.turn = self.turn_queue[0]
         self.winner = None
         self.game_over = False
 
     def switch_turn(self):
-        if self.turn == player:
-            self.turn = computer
-        else:
-            self.turn = player
+        current_player = self.turn_queue.popleft()
+        self.turn_queue.append(current_player)
+        self.turn = self.turn_queue[0]
+
+
+    def restore_turn(self, saved_turn):
+        if saved_turn == player:
+            self.turn_queue = deque([player, computer])
+
+        elif saved_turn == computer:
+            self.turn_queue = deque([computer, player])
+
+        self.turn = self.turn_queue[0]
 
     def check_winner(self, player_board, computer_board):
 
@@ -55,7 +65,6 @@ class GameController:
             return player
 
         return None
-
 
 # =========================================================
 # SAVE AND LOAD GAME STATE
@@ -147,7 +156,7 @@ def run_game():
                 player_board = saved_data["board"]["player"]["grid"]
                 computer_board = saved_data["board"]["computer"]["grid"]
 
-                controller.turn = saved_data["game_state"]["turn"]
+                controller.restore_turn(saved_data["game_state"]["turn"])
                 controller.winner = saved_data["game_state"]["winner"]
                 controller.game_over = saved_data["game_state"]["game_over"]
 
