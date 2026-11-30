@@ -1,5 +1,7 @@
 
 import json
+import subprocess
+import sys
 from collections import deque
 from board import save_board_state, create_board, print_board, SHIP, HIT
 from Computer import ComputerOpponent
@@ -109,17 +111,20 @@ def choose_game_mode():
     print("Choose game mode:")
     print("1. Play against computer")
     print("2. Play against another player")
+    print("3. Play against another player(Online)")
+    choice = input("Enter 1, 2 or 3: ")
 
-    choice = input("Enter 1 or 2: ")
-
-    while choice not in ("1", "2"):
-        print("Invalid choice. Please enter 1 or 2.")
+    while choice not in ("1", "2", "3"):
+        print("Invalid choice. Please enter 1, 2 or 3")
         choice = input("Enter 1 or 2: ")
 
     if choice == "1":
         return "Computer"
 
-    return "Player"
+    elif choice == "2":
+        return "Player"
+    else:
+        return "Online"
 
 
 # =========================================================
@@ -180,6 +185,10 @@ def run_game():
         player_board = create_board()
         computer_board = create_board()
 
+        
+    if game_mode == "Online":
+        subprocess.run([sys.executable, "client.py"])
+        return
     # -----------------------------------------------------
     # SET UP SHIPS AND COMPUTER
     # -----------------------------------------------------
