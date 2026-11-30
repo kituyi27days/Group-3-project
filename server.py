@@ -1,5 +1,8 @@
+
 import socket
 import json
+import threading
+import queue
 
 HOST = "0.0.0.0"
 PORT = 5000
@@ -22,6 +25,18 @@ def receive_json(reader):
         raise ConnectionError("Client disconnected.")
 
     return json.loads(message)
+
+
+def receive_messages(client_index, reader, message_queue):
+    """Continuously receive messages from one client in its own thread."""
+    while True:
+        try:
+            data = receive_json(reader)
+            message_queue.put((client_index, data))
+
+        except (ConnectionError, json.JSONDecodeError, OSError, ValueError):
+            message_queue.put((client_index, None))
+            return
 
 
 def validate_board(board):
@@ -67,6 +82,7 @@ def start_server():
 
     clients = []
     player_boards = {}
+    message_queue = queue.Queue()
 
     try:
         # Accept two players.
@@ -92,11 +108,27 @@ def start_server():
             })
 
         print("\nBoth players connected!")
+
+        # Start one receiving thread for each client.
+        for i, client in enumerate(clients):
+            thread = threading.Thread(
+                target=receive_messages,
+                args=(i, client["reader"], message_queue),
+                daemon=True
+            )
+            thread.start()
+
+        print("Receiving threads started.")
         print("Waiting for ship placements...\n")
 
-        # Receive both players' boards.
-        for client in clients:
-            data = receive_json(client["reader"])
+        # Receive both players' boards through the message queue.
+        for _ in range(2):
+            client_index, data = message_queue.get()
+
+            if data is None:
+                raise ConnectionError("A client disconnected.")
+
+            client = clients[client_index]
 
             if data.get("action") != "place_ships":
                 raise ValueError("Invalid ship placement action.")
@@ -104,7 +136,9 @@ def start_server():
             board = data.get("board")
 
             if not validate_board(board):
-                raise ValueError(f"{client['name']} submitted an invalid board.")
+                raise ValueError(
+                    f"{client['name']} submitted an invalid board."
+                )
 
             player_boards[client["name"]] = board
 
@@ -129,12 +163,27 @@ def start_server():
         while True:
             send_turn_message(clients, current_player)
 
+            # Wait for a message from either receiving thread.
+            while True:
+                client_index, data = message_queue.get()
+
+                if data is None:
+                    raise ConnectionError("A client disconnected.")
+
+                # Only the active player can attack.
+                if client_index != current_player:
+                    send_json(clients[client_index]["connection"], {
+                        "type": "attack_result",
+                        "status": "error",
+                        "message": "It is not your turn."
+                    })
+                    continue
+
+                break
+
             attacking_client = clients[current_player]
             opponent_index = 1 - current_player
             opponent_name = clients[opponent_index]["name"]
-
-            # Wait for the active player to send an attack.
-            data = receive_json(attacking_client["reader"])
 
             if data.get("action") != "attack":
                 send_json(attacking_client["connection"], {
@@ -149,8 +198,8 @@ def start_server():
 
             # Validate coordinates.
             if (
-                not isinstance(row, int)
-                or not isinstance(col, int)
+                type(row) is not int
+                or type(col) is not int
                 or not (0 <= row < BOARD_SIZE)
                 or not (0 <= col < BOARD_SIZE)
             ):
