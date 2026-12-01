@@ -1,0 +1,15 @@
+{
+    "difficulty": "hard",
+    "hits": 3,
+    "misses": 2,
+    "attacks": [
+        [
+            0,
+            1
+        ],
+        [
+            1,
+            2
+        ]
+    ]
+}

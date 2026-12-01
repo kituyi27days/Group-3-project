@@ -130,7 +130,7 @@ class ComputerOpponent:
 
 
     
-    # TUI INTERFACE ->have tkinter button for option difficulty selection menu
+    # GUI INTERFACE ->have tkinter button for option difficulty selection menu
     def computer_display(self):
          # create window
         display = tk.Tk()
