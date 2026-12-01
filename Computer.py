@@ -7,12 +7,41 @@ import json
 import argparse
 import tkinter as tk
 
+class ArrayQueue:
+    def __init__(self): #creates empty queue
+        self.items = []
+
+
+    def enqueue(self, item):
+        self.items.append(item) #adds new positon to the back queue
+
+    def dequeue(self):
+        if self.is_empty():
+            return None
+        return self.items.pop(0)# removes and returns the positon at the front 
+    
+    def front(self):
+        if self.is_empty():
+            return None
+        return self.items[0] # looks at next positon without removing 
+
+    def is_empty(self):
+        return len(self.items) == 0
+
+    def contains(self,item):
+        return item in self.items 
+
+
+
 class ComputerOpponent:
     def __init__(self, difficulty="easy"):
         self.difficulty = difficulty
         self.computer_previous_attacks = [] # stores locations alr attacked
         self.hits = 0
         self.misses = 0
+        self.target_queue = ArrayQueue() #connects the queue to computer --> stores positions the computer plans to look through queue to attack 
+
+
 #Create computer opponent
 
 # repeat till gets a valid attack
@@ -45,6 +74,28 @@ class ComputerOpponent:
     #     computer_previous_attacks.append([attack_row, attack_col])
 
 
+
+
+# NEIGHBOURING POSTION INSIDE A QUEUE TO CHECK GOOPD TARGET
+    def add_neighbouring_targets(self, row, col, game_board):
+        neighbours = [
+         (row-1, col), #UP
+         (row+1, col), #DOWN
+         (row, col-1), #L
+         (row, col+1)  #R
+        ]
+
+        for r, c in neighbours:
+
+            #check if the neighbouring positons are in the boards
+            if 0 <= r < len(game_board) and 0<= c <len(game_board[r]):
+                 #check if attacked oe added to queue
+                if not self.already_attacked(r,c) and not self.target_queue.contains((r,c)):
+                    self.target_queue.enqueue((r,c))
+
+
+
+
 #COMPUTER ATTACK FUNCTION
     def computer_attack(self, game_board): #def computer_attack(game_board, computer_previous_attacks):
 
@@ -52,46 +103,55 @@ class ComputerOpponent:
             print("Computer attacked at every position!")
             return None # all positions are taken
 
-        valid_attack = False
+        while not self.target_queue.is_empty():
+
+            attack_row, attack_col = self.target_queue.dequeue()
+            if not self.already_attacked(attack_row, attack_col): #Check if not attacked
+                break
+
+        else: 
+            # if the queue created is empty then choose a random position
+            valid_attack = False
         
-        while valid_attack == False:
+            while valid_attack == False:
 
-            # board size comes form borad.py
-            # #randint includes 0-9 size of board
+                # board size comes form borad.py
+                attack_row = random.randint(0, len(game_board) - 1)
+                attack_col = random.randint(0, len(game_board[attack_row]) - 1)
 
-            attack_row = random.randint(0, len(game_board) - 1)
-            #attack_row = random.randint(0, board.BOARD_SIZE - 1)
-
-            attack_col = random.randint(0, len(game_board[attack_row]) - 1)
-
-
-# check if the random genrated location is attacked already
-            if self.already_attacked(attack_row, attack_col):
-                #  if already_attacked(attack_row, attack_col,computer_previous_attacks):
-                print("Computer already attacked this location. Generating a new attack...")
+                # check if the random genrated location is attacked already
+                if self.already_attacked(attack_row, attack_col):
+                    print("Computer already attacked this location. Generating a new attack...")
             
-            else:
-                #store the attack in th list
-                self.record_attack(attack_row, attack_col)
-
-
-                # refer to board class - check if the attack was a hit or miss
-                if game_board[attack_row][attack_col] == board.SHIP:
-                    game_board[attack_row][attack_col] = board.HIT
-                    self.hits+=1
-                    print("Computer hit a ship!")
- 
                 else:
-                    #no ship at the location
-                    game_board[attack_row][attack_col] = board.MISS
-                    self.misses+=1
-                    print("Computer missed")
+                    valid_attack =  True # successful at making an attack so end loop 
+            
 
+        #store the attack in th list
+        self.record_attack(attack_row, attack_col)
         
-                # successful at making an attack so end loop 
-                valid_attack = True
+        # refer to board class - check if the attack was a hit or miss
+        if game_board[attack_row][attack_col] == board.SHIP:
+            game_board[attack_row][attack_col] = board.HIT
+            self.hits+=1
+            print("Computer hit a ship!")
+            
+            self.add_neighbouring_targets(attack_row, attack_col, game_board) # add neighbouring positons to the queue
+
+ 
+        else:
+            #no ship at the location
+            game_board[attack_row][attack_col] = board.MISS
+            self.misses+=1
+            print("Computer missed")
+
 
         return attack_row, attack_col
+
+
+
+
+    
     # SAVE FILE I/O --> reading/writing to json file 
     def save_data(self): # creats dictionary with the data
         data = {"difficulty": self.difficulty, "hits": self.hits ,"misses":self.misses ,"attacks": self.computer_previous_attacks}
@@ -127,6 +187,7 @@ class ComputerOpponent:
 
         #RECURSIVE : moves on to next positon to check 
         return self.all_positions_attacked(game_board, position +1)
+
 
 
     
