@@ -69,10 +69,7 @@ class ComputerOpponent:
     def record_attack(self,attack_row, attack_col):
         self.computer_previous_attacks.append([attack_row, attack_col])
 
-    #STORE COMPUTER ATTACKS
-    # def record_attack(attack_row, attack_col, computer_previous_attacks):
-    #     computer_previous_attacks.append([attack_row, attack_col])
-
+    
 
 
 
@@ -94,6 +91,51 @@ class ComputerOpponent:
                     self.target_queue.enqueue((r,c))
 
 
+# GREEDY ALGORITHM
+    def greedy_attack(self, game_board):
+        best_target = None
+        best_score = -1
+
+        queue_size = len(self.target_queue.items)
+
+    #chjeck every target in the queue
+        for i in range(queue_size):
+            row, col = self.target_queue.dequeue()
+
+            if not self.already_attacked(row, col):
+                score = 0 
+
+                neighbours = [
+                    (row-1, col),      
+                    (row+1, col),
+                    (row, col-1),
+                    (row, col+1)
+                ]
+
+                for r,c in neighbours: # counts the neighbouring postions that have not been  attacked and uses the unattacked neighbour and targets
+                    if 0 <= r < len(game_board) and 0 <= c < len(game_board[r]):
+                        if not self.already_attacked(r,c):
+                            score += 1
+
+                # choose target with highest score 
+                if score > best_score:
+                     best_score = score
+                     best_target = (row,col)
+
+            self.target_queue.enqueue((row,col)) # put target in the queue list
+
+
+        if best_target is not None:
+            queue_size = len(self.target_queue.items)
+
+            for i in range(queue_size):
+                target = self.target_queue.dequeue()
+                
+                if  target != best_target:
+                    self.target_queue.enqueue(target) # remove the selected target from the queue
+
+        return best_target
+
 
 
 #COMPUTER ATTACK FUNCTION
@@ -103,11 +145,18 @@ class ComputerOpponent:
             print("Computer attacked at every position!")
             return None # all positions are taken
 
-        while not self.target_queue.is_empty():
 
-            attack_row, attack_col = self.target_queue.dequeue()
-            if not self.already_attacked(attack_row, attack_col): #Check if not attacked
-                break
+
+        target = self.greedy_attack(game_board)
+
+        if target is not None:
+            attack_row, attack_col = target
+
+        # while not self.target_queue.is_empty(): #part of queue 
+
+        #     attack_row, attack_col = self.target_queue.dequeue()
+        #     if not self.already_attacked(attack_row, attack_col): #Check if not attacked
+        #         break
 
         else: 
             # if the queue created is empty then choose a random position
