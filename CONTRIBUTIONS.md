@@ -21,20 +21,10 @@ in - the rest of this file is one row per member, per milestone, against their s
 
 | Student | Slice (the feature they own) |
 |---------|------------------------------|
-|  <name>  | <feature>                    |
-| Jean Gabriel Lauvaih Mensah Ava  | <Ship Placement System                    |
-<<<<<<< HEAD
-| <name>  | <feature>                    |
-| <name>  | <feature>                    |
-| <name>  | <feature>                    |
-| Nathan Kituyi  | Player Attack System                   |
-| <name>  | <feature>                    |
-| Elroie Shiferaw | Game Control                   |
-=======
-| Nathan Kituyi  | Player Attack System             |
+| Jean Gabriel Lauviah Mensah Ava | Ship Placement System |
+| Nathan Kituyi | Player Attack System |
 | Alesha Husnain | Computer |
-| Elroie Shiferaw | Game-Control                    |
->>>>>>> a629fb8375ef1139b7fbcd118d342ab13cf7da0e
+| Elroie Shiferaw | Game Control |
 
 <!-- Teams of four: delete the fifth row, here and in the tables below. -->
 
@@ -66,19 +56,10 @@ Worked example:
 
 | Student | Planning | Control flow | Collections | Functions |
 |---------|----------|--------------|-------------|-----------|
-|  Nathan Kituyi  |  fd67043  |  9bc2db3  |  150e98b  |  649f4d0  |
-| <name>  |          |              |             |           |
-| Alesha Husnain  |  cd950ee  |   cd950ee |    cd950ee |  cd950ee|
-| Nathan Kituyi   |  fd67043  |  9bc2db3  |  150e98b   |  649f4d0|
-| Elroie Shiferaw |  3d4cff9  | 3d4cff9   |  ce4b2f3   | ce4b2f3 |
-| <name>  |          |              |             |           |
-<<<<<<< HEAD
-| <name>  |          |              |             |           |
-| Elroie Shiferaw  | 3d4cff9         | 3d4cff9             | ce4b2f3            |ce4b2f3           |
-=======
-
-Elroie Shiferaw- On branch game-control look at game.py
->>>>>>> a629fb8375ef1139b7fbcd118d342ab13cf7da0e
+| Jean Gabriel Lauviah Mensah Ava | | | | |
+| Nathan Kituyi | fd67043 | 9bc2db3 | 150e98b | 649f4d0 |
+| Alesha Husnain | cd950ee | cd950ee | cd950ee | cd950ee |
+| Elroie Shiferaw | 3d4cff9 | 3d4cff9 | ce4b2f3 | ce4b2f3 |
 
 <!-- Optional but recommended: a line per member saying which function or file to look at. -->
 
@@ -86,18 +67,19 @@ Elroie Shiferaw- On branch game-control look at game.py
 
 | Student | OOP | File I/O | Recursion | Command-line args | Interface (TUI/GUI) |
 |---------|-----|----------|-----------|-------------------|---------------------|
-| <name>  |     |          |           |                   |                     |
-| <name>  |     |          |           |                   |                     |
-| Nathan Kituyi  | 205fa75 | 453be4b |  efe6768 |  ef4fbbc |    |
-| Alesha Husnain  |c7759ee | a8c3566 | e07f827 | 444c421  | 44366c6  |
-| Elroie Shiferaw | f075558 |  3631a5c  | --------- |     |          |
+| Jean Gabriel Lauviah Mensah Ava | | | | | |
+| Nathan Kituyi | 205fa75 | 453be4b | efe6768 | ef4fbbc | |
+| Alesha Husnain | c7759ee | a8c3566 | e07f827 | 444c421 | 44366c6 |
+| Elroie Shiferaw | f075558 | 3631a5c | | | |
 
 ## Milestone 3 - Final Product (Units 04-05)
 
 | Student | Data structure | Algorithm strategy | Sockets | Concurrency |
 |---------|----------------|--------------------|---------|-------------|
-| <name>  |                |                    |         |             |
-| <name>  |                |                    |         |             |
-| <name>  |                |                    |         |             |
-| <name>  |                |                    |         |             |
+| Jean Gabriel Lauviah Mensah Ava | | | | |
+| Nathan Kituyi | | | | |
+| Alesha Husnain | | | | |
+| Elroie Shiferaw | | | | |
+
+Jean Gabriel Lauviah Mensah Ava — ship placement. The Milestone 3 data structure is the occupancy set and undo stack in `placement.py` (`PlacementBoard`). `setup_fleet` in `ship.py` is the only place that calls `undo`, and only while ships are being placed. The cell above stays blank until that work is committed; the TA needs the commit hash, not the filename.
 | <name>  |                |                    |         |             |
