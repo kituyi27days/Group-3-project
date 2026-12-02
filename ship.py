@@ -2,6 +2,7 @@
 # IMPORTS (From Person 1's board module & constants)
 # =========================================================
 from board import print_board, EMPTY, SHIP, BOARD_SIZE
+from placement import PlacementBoard
 import json
 import random
 
@@ -132,30 +133,43 @@ def create_fleet() -> list[Ship]:
     print_board(board)"""
 
 def setup_computer_fleet(board, fleet):
+    """Place the computer fleet through the occupancy set.
+
+    Random guesses stay for now. Each guess is accepted or rejected by
+    PlacementBoard, which records the ship on the undo stack as well.
+    """
+    session = PlacementBoard(len(board))
+
     for ship in fleet:
         placed = False
 
         while not placed:
-            row = random.randint(0, BOARD_SIZE - 1)
-            col = random.randint(0, BOARD_SIZE - 1)
+            row = random.randint(0, len(board) - 1)
+            col = random.randint(0, len(board) - 1)
             orientation = random.choice([HORIZONTAL, VERTICAL])
 
-            if ship.validate_placement(board, row, col, orientation):
-                ship.apply_placement(board, row, col, orientation)
-                placed = True
+            placed, _reason = session.place(ship, board, row, col, orientation)
 
     print("Computer has placed all its ships!")
 
 def setup_fleet(player_name: str, board: list[list[str]], fleet: list[Ship]):
+    """Place the fleet. Undo is available only in this phase.
+
+    U pops the last ship off the placement stack so a mistake can be
+    corrected before the battle starts. Once this function returns, that
+    stack is gone and undo can no longer be used.
+    """
+    session = PlacementBoard(BOARD_SIZE)
     confirmations = []
     error_message = ""
+    index = 0
 
-    # Redraw one board and the successful placement messages.
     def show_placement():
         clear_screen()
 
         print(f"SHIP PLACEMENT: {player_name}\n")
         print_board(board, show_ships=True)
+        print(f"\nShips placed: {session.depth()} of {len(fleet)}")
 
         for message in confirmations:
             print(message)
@@ -163,58 +177,97 @@ def setup_fleet(player_name: str, board: list[list[str]], fleet: list[Ship]):
         if error_message:
             print(f"\n{error_message}")
 
-    for ship in fleet:
-        placed = False
+    def undo_last_ship():
+        """Undo one placement. Returns False when the stack is empty."""
+        move = session.undo(board, fleet)
+        if move is None:
+            return False
 
-        while not placed:
+        if confirmations:
+            confirmations.pop()
+
+        return move
+
+    # Stay in placement until every ship is down and the player keeps it.
+    while True:
+        reviewing = index >= len(fleet)
+
+        if reviewing:
             show_placement()
-            print(f"\nPlacing: {ship.ship_name} (Size: {ship.size})")
+            print(f"\nAll ships are placed for {player_name}.")
+            print("Type U if the last ship was a mistake.")
+            print("Press Enter to keep this fleet and leave placement.")
 
-            try:
-                row = int(
-                    input(f"Enter starting ROW (0-{BOARD_SIZE - 1}): ")
-                )
-                col = int(
-                    input(f"Enter starting COL (0-{BOARD_SIZE - 1}): ")
-                )
-                orientation = input(
-                    f"Enter orientation ({HORIZONTAL} for Horizontal, "
-                    f"{VERTICAL} for Vertical): "
-                ).strip().upper()
+            choice = input("U or Enter: ").strip()
 
-                if not (0 <= row < BOARD_SIZE and 0 <= col < BOARD_SIZE):
-                    error_message = (
-                        f"Row and Column must be between "
-                        f"0 and {BOARD_SIZE - 1}."
-                    )
-                    continue
+            if choice == "":
+                break
 
-                if ship.validate_placement(board, row, col, orientation):
-                    ship.apply_placement(board, row, col, orientation)
-
-                    confirmations.append(
-                        f"✅Successfully placed {ship.ship_name} "
-                        f"at {ship.coordinates}!"
-                    )
-
-                    error_message = ""
-                    placed = True
+            if choice.upper() == "U":
+                move = undo_last_ship()
+                if move is None:
+                    error_message = "Nothing to undo."
                 else:
+                    index -= 1
                     error_message = (
-                        "❌Invalid placement! Check the orientation, "
-                        "board boundaries, and overlapping ships."
+                        f"Removed {move.ship_name}. Place it again."
                     )
+            else:
+                error_message = "Type U to undo the last ship, or press Enter."
 
-            except ValueError:
-                error_message = (
-                    "Please enter integer numbers for Row and Column."
+            continue
+
+        ship = fleet[index]
+        show_placement()
+        print(f"\nPlacing: {ship.ship_name} (Size: {ship.size})")
+
+        if session.depth() > 0:
+            print("Type U if the previous ship was a mistake.")
+
+        try:
+            row_text = input(
+                f"Enter starting ROW (0-{BOARD_SIZE - 1}): "
+            ).strip()
+
+            if row_text.upper() == "U":
+                move = undo_last_ship()
+                if move is None:
+                    error_message = "No ship has been placed yet."
+                else:
+                    index -= 1
+                    error_message = (
+                        f"Removed {move.ship_name}. Place it again."
+                    )
+                continue
+
+            row = int(row_text)
+            col = int(
+                input(f"Enter starting COL (0-{BOARD_SIZE - 1}): ")
+            )
+            orientation = input(
+                f"Enter orientation ({HORIZONTAL} for Horizontal, "
+                f"{VERTICAL} for Vertical): "
+            ).strip().upper()
+
+            accepted, reason = session.place(
+                ship, board, row, col, orientation
+            )
+
+            if accepted:
+                confirmations.append(
+                    f"Successfully placed {ship.ship_name} "
+                    f"at {ship.coordinates}!"
                 )
+                error_message = ""
+                index += 1
+            else:
+                error_message = reason
 
-    # Show the completed board with every ship visible.
-    show_placement()
-    print(f"\n🎉 All ships successfully placed for {player_name}!")
+        except ValueError:
+            error_message = (
+                "Please enter integer numbers for Row and Column."
+            )
 
-    input("Review your board, then press Enter to close it.")
     clear_screen()
     
 def save_ships(player_ships, computer_ships, filename="savegame.json"):

@@ -91,7 +91,8 @@ changed and how you tested it.
 
 | Student | AI tool(s) used | Used it for | Generated code? Where, and how you verified it |
 |---------|-----------------|-------------|-----------------------------------------------|
-| <name>  |                 |             |                                               |
+| Elroie Shiferaw | Chat GPT | Sockets and concurrency | Yes(Generated code). Used it to help me write server.py, client.py and modify part of game.py to
+                                                         integrate the functions of server.py and client.py. I verified it by doing a walkthrough of the core                                                               logic and used it to do the **writing** part after giving it instructions on how to implement it. I did|
 | <name>  |                 |             |                                               |
 | <name>  |                 |             |                                               |
 | <name>  |                 |             |                                               |
