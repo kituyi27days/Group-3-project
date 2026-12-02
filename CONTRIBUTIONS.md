@@ -79,7 +79,7 @@ Worked example:
 | Jean Gabriel Lauviah Mensah Ava | | | | |
 | Nathan Kituyi | | | | |
 | Alesha Husnain | | | | |
-| Elroie Shiferaw | | | | |
+| Elroie Shiferaw |0c0eb83  | | a99fdce | f634cfe  |
 
 Jean Gabriel Lauviah Mensah Ava — ship placement. The Milestone 3 data structure is the occupancy set and undo stack in `placement.py` (`PlacementBoard`). `setup_fleet` in `ship.py` is the only place that calls `undo`, and only while ships are being placed. The cell above stays blank until that work is committed; the TA needs the commit hash, not the filename.
 | <name>  |                |                    |         |             |
