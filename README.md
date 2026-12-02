@@ -18,6 +18,15 @@ We are building a networked, multiplayer Battleship game where two players can p
 | Elroie Shiferaw    | Elroi4004    |
 
 Note:  Be sure to [add all of the group members to as collaborators on this repository](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/repository-access-and-collaboration/inviting-collaborators-to-a-personal-repository).
+Elroie Shiferaw
+
+**Merge Sort – Player Accuracy Rankings
+
+     I implemented Merge Sort in game_statistics.py to rank players based on their shooting accuracy after a game. The algorithm uses  Divide and Conquer           strategy by repeatedly splitting the player list into smaller halves, sorting each half recursively, and merging them back together in descending order of           accuracy.
+
+     Time Complexity: O(n log n)(because it's merge sort)
+     Space Complexity: O(n) 
+**
 
 <!-- Fill this in at Milestone 0. Teams of four: delete the fifth row.
      The GitHub username must be the one that authors your commits, so your work in the
