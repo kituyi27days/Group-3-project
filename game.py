@@ -114,19 +114,23 @@ def choose_game_mode():
     print("1. Play against computer")
     print("2. Play against another player")
     print("3. Play against another player(Online)")
-    choice = input("Enter 1, 2 or 3: ")
+    print("4. Play against another computer(Online)")
+    choice = input("Enter 1, 2, 3 or 4: ")
 
-    while choice not in ("1", "2", "3"):
-        print("Invalid choice. Please enter 1, 2 or 3")
-        choice = input("Enter 1, 2 or 3: ")
+    while choice not in ("1", "2", "3", "4"):
+        print("Invalid choice. Please enter 1, 2, 3, 4")
+        choice = input("Enter 1, 2, 3 or 4: ")
 
     if choice == "1":
         return "Computer"
 
     elif choice == "2":
         return "Player"
+    
+    elif choice == "3":
+            return "Online"
     else:
-        return "Online"
+        return "Online Computer"
 
 
 # =========================================================
@@ -191,6 +195,10 @@ def run_game():
     if game_mode == "Online":
         subprocess.run([sys.executable, "client.py"])
         return
+    if game_mode == "Online Computer":
+        subprocess.run([sys.executable, "client.py", "computer"])
+        return
+    
     # -----------------------------------------------------
     # SET UP SHIPS AND COMPUTER
     # -----------------------------------------------------

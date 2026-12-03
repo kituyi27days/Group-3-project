@@ -6,7 +6,7 @@ import queue
 
 from board import create_board
 from placement import PlacementBoard, handle_placement_message
-from ship import create_fleet
+from ship import create_fleet, setup_computer_fleet
 from Computer import ComputerOpponent
 
 HOST = "0.0.0.0"
@@ -83,20 +83,21 @@ def start_server():
     server.listen(2)
 
     print(f"Server started on {HOST}:{PORT}")
-    print("Waiting for two players...")
+    print("Waiting for players...")
 
     clients = []
     player_boards = {}
     message_queue = queue.Queue()
 
     try:
-               # Accept the first player.
+        # Accept the first player.
         connection, address = server.accept()
         reader = connection.makefile("r", encoding="utf-8")
 
         # Receive the selected game mode.
         join_message = receive_json(reader)
         game_mode = join_message.get("mode", "player")
+        #print("Received game mode:", game_mode)
 
         clients.append({
             "connection": connection,
@@ -106,6 +107,8 @@ def start_server():
 
         print(f"Player 1 connected from {address}")
 
+
+
         # Accept a second player for player-versus-player.
         if game_mode == "player":
             print("Waiting for the second player...")
@@ -113,7 +116,7 @@ def start_server():
             connection, address = server.accept()
             reader = connection.makefile("r", encoding="utf-8")
 
-            join_message = receive_json(reader)
+            receive_json(reader)
 
             clients.append({
                 "connection": connection,
@@ -123,20 +126,6 @@ def start_server():
 
             print(f"Player 2 connected from {address}")
 
-        # Accept two players.
-        # for i in range(2):
-        #     connection, address = server.accept()
-        #     reader = connection.makefile("r", encoding="utf-8")
-
-        #     player_name = f"Player {i + 1}"
-
-        #     clients.append({
-        #         "connection": connection,
-        #         "reader": reader,
-        #         "name": player_name
-        #     })
-
-        #     print(f"{player_name} connected from {address}")
 
 
 
@@ -147,7 +136,7 @@ def start_server():
                 "message": "Connected successfully!"
             })
 
-        print("\nBoth players connected!")
+        print("\nPlayers connected!")
 
         # Start one receiving thread for each client.
         for i, client in enumerate(clients):
@@ -161,8 +150,9 @@ def start_server():
         print("Receiving threads started.")
         print("Waiting for ship placements...\n")
 
-        # One placement session per player. Ships arrive one message at a time.
+        # One placement session per player.
         placements = []
+
         for _client in clients:
             placements.append({
                 "session": PlacementBoard(BOARD_SIZE),
@@ -172,6 +162,7 @@ def start_server():
             })
 
         ready_count = 0
+
         while ready_count < len(clients):
             client_index, data = message_queue.get()
 
@@ -194,6 +185,7 @@ def start_server():
                 state["fleet"],
                 data,
             )
+
             send_json(client["connection"], response)
 
             if response.get("status") == "ready":
@@ -201,129 +193,279 @@ def start_server():
                 player_boards[client["name"]] = state["board"]
                 ready_count += 1
                 print(f"{client['name']} finished ship placement.")
-            elif response.get("status") == "rejected":
-                print(f"{client['name']} placement rejected: {response.get('reason')}")
 
-        print("\nBoth players are ready!")
+            elif response.get("status") == "rejected":
+                print(
+                    f"{client['name']} placement rejected: "
+                    f"{response.get('reason')}"
+                )
+
+        print("\nAll players are ready!")
 
         for client in clients:
             send_json(client["connection"], {
                 "type": "ready",
-                "message": "Both players have placed their ships. The game is ready!"
+                "message": "Ship placement is finished. The game is ready!"
             })
 
-        # Player 1 starts.
-        current_player = 0
+        # COMPUTER MODE.
+        if game_mode == "computer":
+            computer_board = create_board()
+            computer_fleet = create_fleet()
+            setup_computer_fleet(computer_board, computer_fleet)
 
-        while True:
-            send_turn_message(clients, current_player)
+            computer_opponent = ComputerOpponent()
+            player_board = player_boards["Player 1"]
+            client = clients[0]
 
-            # Wait for a message from either receiving thread.
+            print("Computer game started!")
+
             while True:
+                # Human player's turn.
+                send_json(client["connection"], {
+                    "type": "turn",
+                    "your_turn": True,
+                    "message": "It is your turn. Enter your attack coordinates."
+                })
+
                 client_index, data = message_queue.get()
 
                 if data is None:
-                    raise ConnectionError("A client disconnected.")
+                    raise ConnectionError("Client disconnected.")
 
-                # Only the active player can attack.
-                if client_index != current_player:
-                    send_json(clients[client_index]["connection"], {
+                if client_index != 0:
+                    continue
+
+                if data.get("action") != "attack":
+                    send_json(client["connection"], {
                         "type": "attack_result",
                         "status": "error",
-                        "message": "It is not your turn."
+                        "message": "Invalid action."
                     })
                     continue
 
-                break
+                row = data.get("row")
+                col = data.get("col")
 
-            attacking_client = clients[current_player]
-            opponent_index = 1 - current_player
-            opponent_name = clients[opponent_index]["name"]
+                # Validate coordinates.
+                if (
+                    type(row) is not int
+                    or type(col) is not int
+                    or not (0 <= row < BOARD_SIZE)
+                    or not (0 <= col < BOARD_SIZE)
+                ):
+                    send_json(client["connection"], {
+                        "type": "attack_result",
+                        "status": "error",
+                        "message": "Invalid coordinates. Try again."
+                    })
+                    continue
 
-            if data.get("action") != "attack":
-                send_json(attacking_client["connection"], {
-                    "type": "attack_result",
-                    "status": "error",
-                    "message": "Invalid action."
-                })
-                continue
+                target_cell = computer_board[row][col]
 
-            row = data.get("row")
-            col = data.get("col")
+                # Prevent attacking the same position twice.
+                if target_cell in ("X", "O"):
+                    send_json(client["connection"], {
+                        "type": "attack_result",
+                        "status": "error",
+                        "message": "You already attacked that position."
+                    })
+                    continue
 
-            # Validate coordinates.
-            if (
-                type(row) is not int
-                or type(col) is not int
-                or not (0 <= row < BOARD_SIZE)
-                or not (0 <= col < BOARD_SIZE)
-            ):
-                send_json(attacking_client["connection"], {
-                    "type": "attack_result",
-                    "status": "error",
-                    "message": "Invalid coordinates. Try again."
-                })
-                continue
+                # Process the human attack.
+                if target_cell == SHIP:
+                    computer_board[row][col] = "X"
+                    result = "Hit!"
+                else:
+                    computer_board[row][col] = "O"
+                    result = "Miss!"
 
-            # Get the opponent's board.
-            target_board = player_boards[opponent_name]
-            target_cell = target_board[row][col]
-
-            # Prevent attacking the same position twice.
-            if target_cell in ("X", "O"):
-                send_json(attacking_client["connection"], {
-                    "type": "attack_result",
-                    "status": "error",
-                    "message": "You already attacked that position. Try again."
-                })
-                continue
-
-            # Process the attack.
-            if target_cell == SHIP:
-                target_board[row][col] = "X"
-                result = "Hit!"
-            else:
-                target_board[row][col] = "O"
-                result = "Miss!"
-
-            print(
-                f"{attacking_client['name']} attacked "
-                f"({row}, {col}): {result}"
-            )
-
-            # Send the result to both players.
-            for client in clients:
                 send_json(client["connection"], {
                     "type": "attack_result",
                     "status": "success",
-                    "attacker": attacking_client["name"],
+                    "attacker": "Player 1",
                     "row": row,
                     "col": col,
                     "result": result
                 })
 
-            # Check whether the opponent has any ships remaining.
-            ships_remaining = any(
-                SHIP in board_row
-                for board_row in target_board
-            )
+                print(f"Player 1 attacked ({row}, {col}): {result}")
 
-            if not ships_remaining:
-                winner = attacking_client["name"]
+                # Check whether the computer has ships remaining.
+                ships_remaining = any(
+                    SHIP in board_row
+                    for board_row in computer_board
+                )
 
-                print(f"\n{winner} wins!")
-
-                for client in clients:
+                if not ships_remaining:
                     send_json(client["connection"], {
                         "type": "game_over",
-                        "winner": winner,
-                        "message": f"{winner} wins the game!"
+                        "winner": "Player 1",
+                        "message": "Player 1 wins the game!"
+                    })
+                    break
+
+                # Computer's turn.
+                attack = computer_opponent.computer_attack(player_board)
+
+                if attack is None:
+                    send_json(client["connection"], {
+                        "type": "game_over",
+                        "winner": "Player 1",
+                        "message": "Player 1 wins the game!"
+                    })
+                    break
+
+                ai_row, ai_col = attack
+
+                if player_board[ai_row][ai_col] == "X":
+                    ai_result = "Hit!"
+                else:
+                    ai_result = "Miss!"
+
+                send_json(client["connection"], {
+                    "type": "attack_result",
+                    "status": "success",
+                    "attacker": "Computer",
+                    "row": ai_row,
+                    "col": ai_col,
+                    "result": ai_result
+                })
+
+                print(
+                    f"Computer attacked ({ai_row}, {ai_col}): "
+                    f"{ai_result}"
+                )
+
+                # Check whether the player has ships remaining.
+                player_ships_remaining = any(
+                    SHIP in board_row
+                    for board_row in player_board
+                )
+
+                if not player_ships_remaining:
+                    send_json(client["connection"], {
+                        "type": "game_over",
+                        "winner": "Computer",
+                        "message": "Computer wins the game!"
+                    })
+                    break
+
+
+
+        # PLAYER-VERSUS-PLAYER MODE.
+        else:
+            current_player = 0
+
+            while True:
+                send_turn_message(clients, current_player)
+
+                # Wait for a message from either receiving thread.
+                while True:
+                    client_index, data = message_queue.get()
+
+                    if data is None:
+                        raise ConnectionError("A client disconnected.")
+
+                    # Only the active player can attack.
+                    if client_index != current_player:
+                        send_json(clients[client_index]["connection"], {
+                            "type": "attack_result",
+                            "status": "error",
+                            "message": "It is not your turn."
+                        })
+                        continue
+
+                    break
+
+                attacking_client = clients[current_player]
+                opponent_index = 1 - current_player
+                opponent_name = clients[opponent_index]["name"]
+
+                if data.get("action") != "attack":
+                    send_json(attacking_client["connection"], {
+                        "type": "attack_result",
+                        "status": "error",
+                        "message": "Invalid action."
+                    })
+                    continue
+
+                row = data.get("row")
+                col = data.get("col")
+
+                # Validate coordinates.
+                if (
+                    type(row) is not int
+                    or type(col) is not int
+                    or not (0 <= row < BOARD_SIZE)
+                    or not (0 <= col < BOARD_SIZE)
+                ):
+                    send_json(attacking_client["connection"], {
+                        "type": "attack_result",
+                        "status": "error",
+                        "message": "Invalid coordinates. Try again."
+                    })
+                    continue
+
+                # Get the opponent's board.
+                target_board = player_boards[opponent_name]
+                target_cell = target_board[row][col]
+
+                # Prevent attacking the same position twice.
+                if target_cell in ("X", "O"):
+                    send_json(attacking_client["connection"], {
+                        "type": "attack_result",
+                        "status": "error",
+                        "message": "You already attacked that position. Try again."
+                    })
+                    continue
+
+                # Process the attack.
+                if target_cell == SHIP:
+                    target_board[row][col] = "X"
+                    result = "Hit!"
+                else:
+                    target_board[row][col] = "O"
+                    result = "Miss!"
+
+                print(
+                    f"{attacking_client['name']} attacked "
+                    f"({row}, {col}): {result}"
+                )
+
+                # Send the result to both players.
+                for client in clients:
+                    send_json(client["connection"], {
+                        "type": "attack_result",
+                        "status": "success",
+                        "attacker": attacking_client["name"],
+                        "row": row,
+                        "col": col,
+                        "result": result
                     })
 
-                break
+                # Check whether the opponent has ships remaining.
+                ships_remaining = any(
+                    SHIP in board_row
+                    for board_row in target_board
+                )
 
-            # Switch turns after a valid attack.
-            current_player = opponent_index
+                if not ships_remaining:
+                    winner = attacking_client["name"]
+
+                    print(f"\n{winner} wins!")
+
+                    for client in clients:
+                        send_json(client["connection"], {
+                            "type": "game_over",
+                            "winner": winner,
+                            "message": f"{winner} wins the game!"
+                        })
+
+                    break
+
+                # Switch turns after a valid attack.
+                current_player = opponent_index
 
     except (ConnectionError, json.JSONDecodeError, OSError, ValueError) as error:
         print(f"Server error: {error}")

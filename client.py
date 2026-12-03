@@ -1,5 +1,6 @@
 import socket
 import json
+import sys
 
 from board import create_board
 from ship import create_fleet, setup_fleet
@@ -38,11 +39,19 @@ def get_attack_coordinates():
 
 
 def start_client():
+    game_mode = "computer" if len(sys.argv) > 1 and sys.argv[1] == "computer" else "player"
     client = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 
     try:
         client.connect((HOST, PORT))
         reader = client.makefile("r", encoding="utf-8")
+
+        #send game mode to server
+        send_json(client, {
+            "action": "join",
+            "mode": game_mode
+        })
+
 
         # Receive player identity.
         player_info = receive_json(reader)
