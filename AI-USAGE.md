@@ -93,7 +93,7 @@ changed and how you tested it.
 |---------|-----------------|-------------|-----------------------------------------------|
 | Elroie Shiferaw | Chat GPT | Sockets and concurrency | Yes(Generated code). Used it to help me write server.py, client.py and modify part of game.py to
                                                          integrate the functions of server.py and client.py. I verified it by doing a walkthrough of the core                                                               logic and used it to do the **writing** part after giving it instructions on how to implement it. I did|
-| <name>  |                 |             |                                               |
-| <name>  |                 |             |                                               |
-| <name>  |                 |             |                                               |
-| <name>  |                 |             |                                               |
+| <name>  |                 |             |                                               
+| <name>  |                 |             |                                               
+
+| Alesha Husnain | ChatGPT | Help understanding the greedy algorithm, socket communication, and concurrency in the Computer Opponent. | Used AI suggestions to help with the implementation in server.py, reviewed and modified the code, and verified it using py_compile and computer-mode gameplay and server testing. Also troubleshot an encoding issue in VS Code that initially prevented the program from working correctly. |

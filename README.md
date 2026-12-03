@@ -6,32 +6,23 @@ We are building a networked, multiplayer Battleship game where two players can p
 ## The team
 
 | Full name | GitHub username |
-|-----------|-----------------|
+|-----------|------------------|
+|Alesha Husnain |@aleshahusnain24|
 | Nathan Kituyi    | @kituyi27days     |
 | Jean Gabriel Lauviah Mensah Ava    | @Jean-Lauviah     |
 | Akshat Rana   | @akshatrana-cmd     |
-<<<<<<< HEAD
-| Nathan Kituyi    | kituyi27days     |
-=======
-| Alesha Husnain    | @aleshahusnain24 |
->>>>>>> a629fb8375ef1139b7fbcd118d342ab13cf7da0e
 | Elroie Shiferaw    | Elroi4004    |
 
 Note:  Be sure to [add all of the group members to as collaborators on this repository](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/repository-access-and-collaboration/inviting-collaborators-to-a-personal-repository).
-Elroie Shiferaw
 
-**Merge Sort – Player Accuracy Rankings
+### Merge Sort – Player Accuracy Rankings
 
      I implemented Merge Sort in game_statistics.py to rank players based on their shooting accuracy after a game. The algorithm uses  Divide and Conquer           strategy by repeatedly splitting the player list into smaller halves, sorting each half recursively, and merging them back together in descending order of           accuracy.
 
      Time Complexity: O(n log n)(because it's merge sort)
      Space Complexity: O(n) 
-**
 
-<!-- Fill this in at Milestone 0. Teams of four: delete the fifth row.
-     The GitHub username must be the one that authors your commits, so your work in the
-     history can be matched to you - check yours with:  git log --format='%an <%ae>'
-     Who owns which slice, and what each member contributed, go in CONTRIBUTIONS.md. -->
+
 
 ## Running it
 
@@ -41,9 +32,22 @@ python main.py
 
 ## Design
 
-<Leave this until Milestone 3. Then add, in about a page: how the pieces fit together
-(server, client, engine, storage), and a short **Big-O note** for the algorithm your team
-implemented - what it does, its complexity, and why that is fast enough here.>
+### Computer Opponent — Queue and Greedy Algorithm
+The Computer Opponent uses an ArrayQueue to store possible attack positions. The queue follows the First-In, First-Out (FIFO) principle. When the computer hits a ship, the four valid neighbouring positions are added to the queue if they have not already been attacked or added.
+
+The computer uses a greedy algorithm in greedy_attack() to choose its next target. It checks each position in the queue and gives it a score based on the number of valid neighbouring positions that have not been attacked. It selects the position with the highest score. If there are no available queued targets, the computer chooses a random valid position.
+
+Time Complexity: O(n²) in the worst case for the greedy_attack(), where n is the number of queued targets. Removing an item from the front of the list using pop(0) takes O(n) time, and the algorithm processes the queue.
+
+Space Complexity: O(n) for storing target positions in the queue.
+
+###  COMPUTER OPPONENT — Socket and Concurrency
+
+The Computer Opponent is integrated into the server-client system. When a player selects computer mode, the client connects to the server through a TCP socket. The client sends game actions to the server using JSON messages.
+
+The server creates a ComputerOpponent object and calls `computer_attack()` when it is the computer's turn. The server processes the attack and sends the result back to the client using JSON messages. This allows the player to interact with the computer opponent through the same client-server communication system.
+
+The server also uses separate receiving threads for connected clients. These threads allow the server to receive messages from clients while managing the game.
 
 ### Ship placement — Big-O
 
@@ -59,11 +63,9 @@ That search runs on a `ship-placement` thread while the player is typing their o
 | [`CONTRIBUTIONS.md`](CONTRIBUTIONS.md) | who owns which slice, and which commit proves each member did each topic |
 | [`AI-USAGE.md`](AI-USAGE.md) | the AI policy, and your team's disclosure |
 
-> **This file is yours.** The sections above are part of your Milestone 0 write-up - fill
-> them in together, and fill in the slices table in `CONTRIBUTIONS.md` at the same time.
-> From Milestone 1 on, grow "The application" and "Running it" into a real README for your
-> project, and keep the team table, the tech plan, and these pointers.
->
+
+
+
 | Constant | Value | What it means |
 |---|---:|---|
 | `BOARD_SIZE` | `10` | The board is 10 × 10 |
