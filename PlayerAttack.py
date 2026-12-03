@@ -1,17 +1,6 @@
 from board import SHIP, HIT, MISS, BOARD_SIZE
 import json
-import argparse
 from AttackStack import AttackStack
-
-parser = argparse.ArgumentParser()
-
-parser.add_argument(
-    "--show-history",
-    action="store_true",
-    help="Show the player's previous attack coordinates"
-)
-
-args = parser.parse_args()
 
 
 

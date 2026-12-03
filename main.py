@@ -1,6 +1,4 @@
-from game import run_game
-def main():
-    run_game()
+from gui import main
 
 
 if __name__ == '__main__':

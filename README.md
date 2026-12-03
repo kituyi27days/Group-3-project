@@ -27,9 +27,22 @@ Note:  Be sure to [add all of the group members to as collaborators on this repo
 ## Running it
 
 ```
-python main.py - Windows
-python3 main.py - MacOS
+python3 main.py
 ```
+
+On Windows, use `python main.py`. The game opens a Python Tkinter window. Choose **New match** for local two-player, online multiplayer, or either computer mode.
+
+Click your own board to place ships. Press **R** to rotate, **Undo** to remove the last ship, or **Randomize** to deploy all five. Once battle begins, click an unmarked square in **Target waters** to fire. Local two-player hides the boards when you pass the screen.
+
+### Online play
+
+1. Run `python3 server.py` in a separate terminal on the host computer.
+2. Launch `python3 main.py` on each player's computer. Choose **New match → Online multiplayer** and enter the host computer's IP address. Use `127.0.0.1` for both windows when playing on one computer.
+3. Deploy both fleets and click **Join online match** in each window. For **Online vs computer**, only one window needs to join.
+
+Connect from the same local network when using two computers. The server listens on TCP port `5001` and runs one match per launch. Restart it before the next online match.
+
+To use the original terminal interface, run `python3 game.py`.
 
 ## Design
 
