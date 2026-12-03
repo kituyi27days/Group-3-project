@@ -1,6 +1,7 @@
 from board import SHIP, HIT, MISS, BOARD_SIZE
 import json
 import argparse
+from AttackStack import AttackStack
 
 parser = argparse.ArgumentParser()
 
@@ -23,6 +24,7 @@ class PlayerAttack:
         self.hits = 0
         self.misses = 0
         self.show_history = show_history 
+        self.attack_stack = AttackStack()
 
 
     def get_attack_coordinates(self):
@@ -71,10 +73,13 @@ class PlayerAttack:
 
     def attack(self, board):
 
+        if self.show_history:
+            self.display_attack_history()
+
         attack_row, attack_column = self.get_attack_coordinates()
 
         if self.already_attacked(attack_row, attack_column):
-            print("You already attacked this location. Choose another location.")
+            print("You already attacked this location.")
             return self.attack(board)
 
         self.record_attack(attack_row, attack_column)
@@ -82,11 +87,16 @@ class PlayerAttack:
         if board[attack_row][attack_column] == SHIP:
             board[attack_row][attack_column] = HIT
             self.hits += 1
-            return f"Hit at ({attack_row}, {attack_column})!"
+            result = "Hit"
+
         else:
             board[attack_row][attack_column] = MISS
             self.misses += 1
-            return f"Miss at ({attack_row}, {attack_column})."
+            result = "Miss"
+
+        self.attack_stack.push(attack_row, attack_column, result)
+
+        print(result + "!")
 
 
     def attack_at(self, board, attack_row, attack_column):
@@ -114,21 +124,28 @@ class PlayerAttack:
     
 
     def to_dict(self):
-
         data = {
             "previous_attacks": self.previous_attacks,
             "hits": self.hits,
-            "misses": self.misses
+            "misses": self.misses,
+            "attack_stack": self.attack_stack.to_list()
         }
 
         return data
 
 
     def from_dict(self, data):
-
         self.previous_attacks = data["previous_attacks"]
         self.hits = data["hits"]
         self.misses = data["misses"]
+
+        if "attack_stack" in data:
+            self.attack_stack.from_list(data["attack_stack"])
+        else:
+            self.attack_stack = AttackStack()
+
+            for row, column in self.previous_attacks:
+                self.attack_stack.push(row, column, "Unknown")
 
 
     def save_state(self, filename="savegame.json"):
@@ -179,6 +196,25 @@ class PlayerAttack:
 
         except json.JSONDecodeError:
             print("The save file is empty or invalid.")
+
+    def display_attack_history(self):
+
+        print("\n--- Attack History ---")
+
+        if self.attack_stack.is_empty():
+            print("No previous attacks.")
+            return
+
+        history = self.attack_stack.get_history()
+
+        for attack in history:
+            print(
+                "Row:", attack["row"],
+                "| Column:", attack["column"],
+                "| Result:", attack["result"]
+            )
+
+        print("Total attacks:", self.attack_stack.size())
 
     
 
