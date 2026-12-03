@@ -1,4 +1,5 @@
 
+from game_statistics import display_rankings
 import json
 import subprocess
 import sys
@@ -358,7 +359,38 @@ def run_game():
         winner_name = opponent_name
 
     print(f"\n{winner_name} wins!")
+            # DISPLAY PLAYER ACCURACY RANKINGS
+    if game_mode == "Player":
 
+        players = [
+            {
+                "name": "Player 1",
+                "hits": player_attacker.hits,
+                "misses": player_attacker.misses
+            },
+            {
+                "name": "Player 2",
+                "hits": second_player_attacker.hits,
+                "misses": second_player_attacker.misses
+            }
+        ]
+
+    else:
+
+        players = [
+            {
+                "name": "Player",
+                "hits": player_attacker.hits,
+                "misses": player_attacker.misses
+            },
+            {
+                "name": "Computer",
+                "hits": computer_opponent.hits,
+                "misses": computer_opponent.misses
+            }
+        ]
+
+    display_rankings(players)
 
 # =========================================================
 # DISPLAY BOARDS
