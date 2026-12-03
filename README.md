@@ -27,10 +27,20 @@ Note:  Be sure to [add all of the group members to as collaborators on this repo
 ## Running it
 
 ```
-python main.py
+python main.py - Windows
+python3 main.py - MacOS
 ```
 
 ## Design
+
+## Player Attack Greedy Algorithim And Time Complexity
+For my algorithm strategy, I implemented a greedy attack hint system that helps the player decide where to attack next.
+
+The algorithm assigns scores to available coordinates, prioritizing positions adjacent to existing hits and using a checkerboard pattern to improve its search strategy.
+
+It is considered greedy because it selects the best immediate option without considering future moves.
+
+The time complexity is O(n²) because the algorithm traverses every position on the board and checks a maximum of four neighbouring coordinates. Its auxiliary space complexity is O(1) because it uses a fixed number of variables.
 
 ### Computer Opponent — Queue and Greedy Algorithm
 The Computer Opponent uses an ArrayQueue to store possible attack positions. The queue follows the First-In, First-Out (FIFO) principle. When the computer hits a ship, the four valid neighbouring positions are added to the queue if they have not already been attacked or added.

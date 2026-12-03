@@ -77,7 +77,7 @@ Worked example:
 | Student | Data structure | Algorithm strategy | Sockets | Concurrency |
 |---------|----------------|--------------------|---------|-------------|
 | Jean Gabriel Lauviah Mensah Ava | 72d1f12 | | | |
-| Nathan Kituyi |ca44eca | | | |
+| Nathan Kituyi |ca44eca |1ac998d | | |
 | Alesha Husnain |9457afb  |24a39e6 |84b1680  |6646d38  |
 | Elroie Shiferaw |0c0eb83  |76d7772 | a99fdce | f634cfe  |
 
