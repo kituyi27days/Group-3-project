@@ -78,7 +78,7 @@ Worked example:
 |---------|----------------|--------------------|---------|-------------|
 | Jean Gabriel Lauviah Mensah Ava | 72d1f12 | | | |
 | Nathan Kituyi | | | | |
-| Alesha Husnain | | | | |
+| Alesha Husnain |9457afb  |24a39e6 |84b1680  |6646d38  |
 | Elroie Shiferaw |0c0eb83  |76d7772 | a99fdce | f634cfe  |
 
 Jean Gabriel Lauviah Mensah Ava — ship placement. The Milestone 3 data structure is the occupancy set and undo stack in `placement.py` (`PlacementBoard`). `setup_fleet` in `ship.py` is the only place that calls `undo`, and only while ships are being placed. 
