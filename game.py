@@ -117,7 +117,7 @@ def choose_game_mode():
 
     while choice not in ("1", "2", "3"):
         print("Invalid choice. Please enter 1, 2 or 3")
-        choice = input("Enter 1 or 2: ")
+        choice = input("Enter 1, 2 or 3: ")
 
     if choice == "1":
         return "Computer"

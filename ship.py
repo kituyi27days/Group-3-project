@@ -256,7 +256,8 @@ def setup_fleet(
     confirmations = []
     error_message = ""
     index = 0
-    friendly = player_name != "Player 2"
+    # This phase is always the current player's own fleet.
+    friendly = True
 
     def show_placement():
         clear_screen()

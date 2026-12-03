@@ -125,6 +125,9 @@ def start_client():
                 print("\n" + data["message"])
                 break
 
+            else:
+                print("\nUnexpected server message: " + str(data))
+
     except ConnectionRefusedError:
         print("Could not connect. Is the server running?")
 
