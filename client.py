@@ -51,25 +51,45 @@ def start_client():
         print(player_info["message"])
         print(f"You are {player_name}.")
 
-        # Create and place ships locally.
+        # Create the local board. Each ship is sent to the server as it is placed.
         player_board = create_board()
         player_ships = create_fleet()
 
-        setup_fleet(player_name, player_board, player_ships)
+        def confirm_place(ship, row, col, orientation):
+            send_json(client, {
+                "action": "place_ship",
+                "ship": ship.ship_name,
+                "row": row,
+                "col": col,
+                "orientation": orientation,
+            })
+            response = receive_json(reader)
+            if response.get("status") == "ok":
+                return True, ""
+            return False, response.get("reason", "Server rejected that ship.")
 
-        # Send ship placement to the server.
-        send_json(client, {
-            "action": "place_ships",
-            "board": player_board
-        })
+        def confirm_undo():
+            send_json(client, {"action": "undo_ship"})
+            response = receive_json(reader)
+            if response.get("status") == "ok":
+                return True, ""
+            return False, response.get("reason", "Server could not undo that ship.")
 
-        response = receive_json(reader)
+        def confirm_done():
+            send_json(client, {"action": "placement_done"})
+            response = receive_json(reader)
+            if response.get("status") == "ready":
+                return True, ""
+            return False, response.get("reason", "Server did not accept the fleet.")
 
-        if response["status"] != "success":
-            print(response["message"])
-            return
-
-        print(response["message"])
+        setup_fleet(
+            player_name,
+            player_board,
+            player_ships,
+            confirm_place=confirm_place,
+            confirm_undo=confirm_undo,
+            confirm_done=confirm_done,
+        )
 
         ready_message = receive_json(reader)
         print("\n" + ready_message["message"])

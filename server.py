@@ -4,6 +4,10 @@ import json
 import threading
 import queue
 
+from board import create_board
+from placement import PlacementBoard, handle_placement_message
+from ship import create_fleet
+
 HOST = "0.0.0.0"
 PORT = 5000
 
@@ -121,33 +125,48 @@ def start_server():
         print("Receiving threads started.")
         print("Waiting for ship placements...\n")
 
-        # Receive both players' boards through the message queue.
-        for _ in range(2):
+        # One placement session per player. Ships arrive one message at a time.
+        placements = []
+        for _client in clients:
+            placements.append({
+                "session": PlacementBoard(BOARD_SIZE),
+                "board": create_board(),
+                "fleet": create_fleet(),
+                "ready": False,
+            })
+
+        ready_count = 0
+        while ready_count < len(clients):
             client_index, data = message_queue.get()
 
             if data is None:
                 raise ConnectionError("A client disconnected.")
 
             client = clients[client_index]
+            state = placements[client_index]
 
-            if data.get("action") != "place_ships":
-                raise ValueError("Invalid ship placement action.")
+            if state["ready"]:
+                send_json(client["connection"], {
+                    "status": "rejected",
+                    "reason": "Placement is already finished.",
+                })
+                continue
 
-            board = data.get("board")
+            response = handle_placement_message(
+                state["session"],
+                state["board"],
+                state["fleet"],
+                data,
+            )
+            send_json(client["connection"], response)
 
-            if not validate_board(board):
-                raise ValueError(
-                    f"{client['name']} submitted an invalid board."
-                )
-
-            player_boards[client["name"]] = board
-
-            print(f"{client['name']} submitted their ships.")
-
-            send_json(client["connection"], {
-                "status": "success",
-                "message": "Your ship placement was received."
-            })
+            if response.get("status") == "ready":
+                state["ready"] = True
+                player_boards[client["name"]] = state["board"]
+                ready_count += 1
+                print(f"{client['name']} finished ship placement.")
+            elif response.get("status") == "rejected":
+                print(f"{client['name']} placement rejected: {response.get('reason')}")
 
         print("\nBoth players are ready!")
 

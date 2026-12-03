@@ -76,10 +76,9 @@ Worked example:
 
 | Student | Data structure | Algorithm strategy | Sockets | Concurrency |
 |---------|----------------|--------------------|---------|-------------|
-| Jean Gabriel Lauviah Mensah Ava | | | | |
+| Jean Gabriel Lauviah Mensah Ava | 72d1f12 | | | |
 | Nathan Kituyi | | | | |
 | Alesha Husnain | | | | |
 | Elroie Shiferaw | | | | |
 
-Jean Gabriel Lauviah Mensah Ava — ship placement. The Milestone 3 data structure is the occupancy set and undo stack in `placement.py` (`PlacementBoard`). `setup_fleet` in `ship.py` is the only place that calls `undo`, and only while ships are being placed. The cell above stays blank until that work is committed; the TA needs the commit hash, not the filename.
-| <name>  |                |                    |         |             |
+Jean Gabriel Lauviah Mensah Ava — ship placement. The Milestone 3 data structure is the occupancy set and undo stack in `placement.py` (`PlacementBoard`). `setup_fleet` in `ship.py` is the only place that calls `undo`, and only while ships are being placed. 

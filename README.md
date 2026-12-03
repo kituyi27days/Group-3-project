@@ -36,6 +36,12 @@ python main.py
 (server, client, engine, storage), and a short **Big-O note** for the algorithm your team
 implemented - what it does, its complexity, and why that is fast enough here.>
 
+### Ship placement — Big-O
+
+The computer fleet is placed by backtracking in `place_fleet_backtracking`. Ships are tried one at a time. On an N×N board each ship has O(N²) start cells and 2 orientations, and each try checks O(L) cells in the occupancy set. With K ships the worst case is O((N²)^K · L). A branch ends as soon as one ship cannot fit, so a standard fleet (N = 10, K = 5, 17 cells) finishes immediately. Extra space is O(N²) for the candidate list and the occupancy set, plus O(K) for the recursion and the undo stack.
+
+That search runs on a `ship-placement` thread while the player is typing their own ships. The battle does not read the computer board until that thread has been joined.
+
 ## Required Files
 
 | File | What it is |

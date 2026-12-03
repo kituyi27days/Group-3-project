@@ -3,7 +3,7 @@ import json
 import subprocess
 import sys
 from collections import deque
-from board import save_board_state, create_board, print_board, SHIP, HIT
+from board import save_board_state, create_board, SHIP, HIT
 from Computer import ComputerOpponent
 from PlayerAttack import PlayerAttack
 from ship import (
@@ -11,8 +11,9 @@ from ship import (
     load_ships,
     create_fleet,
     setup_fleet,
-    setup_computer_fleet,
-    clear_screen
+    start_computer_placement,
+    clear_screen,
+    print_fleet_board,
 )
 
 
@@ -222,8 +223,14 @@ def run_game():
             player_ships = create_fleet()
             computer_ships = create_fleet()
 
+            # Search for the computer fleet while the player types.
+            placement_thread = start_computer_placement(
+                computer_board, computer_ships
+            )
             setup_fleet("Player", player_board, player_ships)
-            setup_computer_fleet(computer_board, computer_ships)
+            placement_thread.join()
+            if placement_thread.placement_errors:
+                raise RuntimeError(placement_thread.placement_errors[0])
 
             save_ships(player_ships, computer_ships)
 
@@ -240,10 +247,12 @@ def run_game():
     player_result = ""
     opponent_result = ""
 
-    opponent_name = "Computer"
-
     if game_mode == "Player":
         opponent_name = "Player 2"
+        enemy_fleet = second_player_ships
+    else:
+        opponent_name = "Computer"
+        enemy_fleet = computer_ships
 
     # Save the initial game state for a new game.
     if not continue_saved_game:
@@ -256,7 +265,13 @@ def run_game():
 
     while not controller.game_over:
 
-        show_battle_boards(player_board, computer_board, game_mode)
+        show_battle_boards(
+            player_board,
+            computer_board,
+            game_mode,
+            player_ships,
+            enemy_fleet,
+        )
 
         if player_result:
             print(f"\nPlayer 1: {player_result}")
@@ -323,7 +338,13 @@ def run_game():
     # ANNOUNCE WINNER
     # -----------------------------------------------------
 
-    show_battle_boards(player_board, computer_board, game_mode)
+    show_battle_boards(
+        player_board,
+        computer_board,
+        game_mode,
+        player_ships,
+        enemy_fleet,
+    )
 
     if player_result:
         print(f"\nPlayer 1: {player_result}")
@@ -343,7 +364,7 @@ def run_game():
 # DISPLAY BOARDS
 # =========================================================
 
-def show_battle_boards(player_board, computer_board, game_mode):
+def show_battle_boards(player_board, computer_board, game_mode, player_fleet, enemy_fleet):
 
     clear_screen()
 
@@ -352,13 +373,16 @@ def show_battle_boards(player_board, computer_board, game_mode):
     if game_mode == "Player":
         opponent_name = "Player 2"
 
-    print("X = hit | O = miss | ~ = unknown\n")
+    print("Your ships stay blue, and each one keeps its own shade.")
+    print("Enemy ships stay hidden. X = hit | O = miss | ~ = water\n")
 
-    print("Player 1's board — attacks received:")
-    print_board(player_board, show_ships=False)
+    print("Player 1's board:")
+    print_fleet_board(player_board, player_fleet, friendly=True)
 
-    print(f"\n{opponent_name}'s board — attacks received:")
-    print_board(computer_board, show_ships=False)
+    print(f"\n{opponent_name}'s board:")
+    print_fleet_board(
+        computer_board, enemy_fleet, friendly=False, hide_ships=True
+    )
 
 
 # =========================================================

@@ -18,6 +18,9 @@ Space is O(C) for the set, where C is the number of ship cells (17 on a
 standard fleet), and O(K) for the stack.
 """
 
+import random
+import threading
+
 from board import EMPTY
 
 HORIZONTAL = "H"
@@ -42,6 +45,9 @@ class PlacementBoard:
         self.size = size
         self._occupied = set()
         self._stack = []
+        # One placement session can be updated from a worker thread.
+        # The lock covers the check-then-occupy update, not the whole search.
+        self._lock = threading.Lock()
 
     def depth(self):
         """How many ships are currently on the undo stack."""
@@ -91,40 +97,152 @@ class PlacementBoard:
         Check and update happen together so the set and the grid stay
         on the same cells. Overlap check is O(L); the push is O(1).
         """
-        orientation = orientation.upper()
-        allowed, reason = self.can_place(ship.size, row, col, orientation)
-        if not allowed:
-            return False, reason
+        with self._lock:
+            orientation = orientation.upper()
+            allowed, reason = self.can_place(ship.size, row, col, orientation)
+            if not allowed:
+                return False, reason
 
-        ship.apply_placement(board, row, col, orientation)
-        cells = list(ship.coordinates)
+            ship.apply_placement(board, row, col, orientation)
+            cells = list(ship.coordinates)
 
-        for cell in cells:
-            self._occupied.add(cell)
+            for cell in cells:
+                self._occupied.add(cell)
 
-        self._stack.append(
-            PlacementMove(ship.ship_name, cells, row, col, orientation)
-        )
-        return True, ""
+            self._stack.append(
+                PlacementMove(ship.ship_name, cells, row, col, orientation)
+            )
+            return True, ""
 
     def undo(self, board, fleet):
         """Pop the last ship and free its cells. Return that move, or None.
 
         Pop is O(1). Clearing the ship is O(L).
         """
-        if not self._stack:
-            return None
+        with self._lock:
+            if not self._stack:
+                return None
 
-        move = self._stack.pop()
+            move = self._stack.pop()
 
-        for row, col in move.cells:
-            board[row][col] = EMPTY
-            self._occupied.discard((row, col))
+            for row, col in move.cells:
+                board[row][col] = EMPTY
+                self._occupied.discard((row, col))
 
-        for ship in fleet:
-            if ship.ship_name == move.ship_name:
-                ship.coordinates = []
-                ship.orientation = HORIZONTAL
+            for ship in fleet:
+                if ship.ship_name == move.ship_name:
+                    ship.coordinates = []
+                    ship.orientation = HORIZONTAL
+                    break
+
+            return move
+
+
+def place_fleet_backtracking(session, board, fleet, index=0):
+    """Place fleet[index:] by backtracking. Return True when every ship fits.
+
+    Algorithm
+        Ships are placed one at a time, largest index first as given.
+        For the current ship, every start cell and both orientations are
+        tried. The occupancy set rejects overlaps. If a later ship cannot
+        fit, the current ship is popped off the undo stack and the next
+        candidate is tried.
+
+    Time
+        An N x N board has O(N^2) start cells and 2 orientations, so one
+        ship has O(N^2) candidates. Each candidate checks O(L) cells.
+        With K ships the worst case is O((N^2)^K * L): every candidate of
+        every ship is explored. The search stops a branch as soon as one
+        ship has no open cells, so a normal 10 x 10 fleet (K = 5, 17
+        cells) finishes immediately instead of reaching that bound.
+
+    Space
+        O(N^2) for the candidate list and the occupancy set, plus O(K)
+        for the recursion depth and the undo stack.
+    """
+    if index == len(fleet):
+        return True
+
+    ship = fleet[index]
+    candidates = []
+    for row in range(session.size):
+        for col in range(session.size):
+            candidates.append((row, col, HORIZONTAL))
+            candidates.append((row, col, VERTICAL))
+
+    # Order changes which legal fleet we find. Every candidate is still tried
+    # before the search gives up on this ship.
+    random.shuffle(candidates)
+
+    for row, col, orientation in candidates:
+        placed, _reason = session.place(ship, board, row, col, orientation)
+        if not placed:
+            continue
+        if place_fleet_backtracking(session, board, fleet, index + 1):
+            return True
+        session.undo(board, fleet)
+
+    return False
+
+
+def handle_placement_message(session, board, fleet, message):
+    """Apply one client placement message and return the reply to send back.
+
+    place_ship checks the occupancy set and pushes the undo stack.
+    undo_ship pops that stack. placement_done is accepted only when all
+    K ships are on the board. The attack loop is not handled here.
+    """
+    if not isinstance(message, dict):
+        return {"status": "rejected", "reason": "Placement message must be an object."}
+
+    action = message.get("action")
+
+    if action == "place_ship":
+        ship_name = message.get("ship")
+        row = message.get("row")
+        col = message.get("col")
+        orientation = message.get("orientation")
+        ship = None
+        for candidate in fleet:
+            if candidate.ship_name == ship_name:
+                ship = candidate
                 break
 
-        return move
+        if ship is None:
+            return {"status": "rejected", "reason": "Unknown ship."}
+        if ship.coordinates:
+            return {"status": "rejected", "reason": f"{ship.ship_name} is already placed."}
+        if type(row) is not int or type(col) is not int or not isinstance(orientation, str):
+            return {"status": "rejected", "reason": "Row, column, and orientation are required."}
+
+        placed, reason = session.place(ship, board, row, col, orientation)
+        if not placed:
+            return {"status": "rejected", "reason": reason}
+
+        return {
+            "status": "ok",
+            "ship": ship.ship_name,
+            "placed": session.depth(),
+            "message": f"{ship.ship_name} placed.",
+        }
+
+    if action == "undo_ship":
+        move = session.undo(board, fleet)
+        if move is None:
+            return {"status": "rejected", "reason": "Nothing to undo."}
+        return {
+            "status": "ok",
+            "ship": move.ship_name,
+            "placed": session.depth(),
+            "message": f"Removed {move.ship_name}.",
+        }
+
+    if action == "placement_done":
+        if session.depth() != len(fleet):
+            return {
+                "status": "rejected",
+                "reason": "Place all five ships before finishing.",
+            }
+        return {"status": "ready", "message": "Ship placement accepted."}
+
+    return {"status": "rejected", "reason": "Unknown placement action."}

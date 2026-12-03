@@ -1,10 +1,10 @@
 # =========================================================
 # IMPORTS (From Person 1's board module & constants)
 # =========================================================
-from board import print_board, EMPTY, SHIP, BOARD_SIZE
-from placement import PlacementBoard
+from board import EMPTY, SHIP, BOARD_SIZE
+from placement import PlacementBoard, place_fleet_backtracking
 import json
-import random
+import threading
 
 HORIZONTAL = "H"
 VERTICAL = "V"
@@ -132,56 +132,168 @@ def create_fleet() -> list[Ship]:
     print(f"\n🎉 All ships successfully placed for {player_name}!\n")
     print_board(board)"""
 
-def setup_computer_fleet(board, fleet):
-    """Place the computer fleet through the occupancy set.
+def start_computer_placement(board, fleet):
+    """Place the computer fleet on a worker thread and return that thread.
 
-    Random guesses stay for now. Each guess is accepted or rejected by
-    PlacementBoard, which records the ship on the undo stack as well.
+    The caller keeps running, usually waiting for the human to type a
+    ship position. The worker searches for a legal fleet at the same
+    time. Join the thread before the battle reads the computer board.
     """
-    session = PlacementBoard(len(board))
+    errors = []
 
-    for ship in fleet:
-        placed = False
+    def worker():
+        try:
+            session = PlacementBoard(len(board))
+            if not place_fleet_backtracking(session, board, fleet):
+                errors.append("No legal placement for the computer fleet.")
+        except Exception as error:
+            errors.append(str(error))
 
-        while not placed:
-            row = random.randint(0, len(board) - 1)
-            col = random.randint(0, len(board) - 1)
-            orientation = random.choice([HORIZONTAL, VERTICAL])
+    thread = threading.Thread(target=worker, name="ship-placement")
+    thread.placement_errors = errors
+    thread.start()
+    return thread
 
-            placed, _reason = session.place(ship, board, row, col, orientation)
 
+def setup_computer_fleet(board, fleet):
+    """Place the computer fleet, waiting until the placement thread finishes."""
+    thread = start_computer_placement(board, fleet)
+    thread.join()
+    if thread.placement_errors:
+        raise RuntimeError(thread.placement_errors[0])
     print("Computer has placed all its ships!")
 
-def setup_fleet(player_name: str, board: list[list[str]], fleet: list[Ship]):
+RESET = "\033[0m"
+
+# Five distinct blues for the fleet the local player is placing.
+FRIENDLY_SHIP_COLORS = {
+    "Carrier": "\033[38;5;33m",
+    "Battleship": "\033[38;5;45m",
+    "Cruiser": "\033[38;5;39m",
+    "Submarine": "\033[38;5;27m",
+    "Destroyer": "\033[38;5;87m",
+}
+
+# Five distinct reds for the opposing fleet.
+ENEMY_SHIP_COLORS = {
+    "Carrier": "\033[38;5;196m",
+    "Battleship": "\033[38;5;160m",
+    "Cruiser": "\033[38;5;202m",
+    "Submarine": "\033[38;5;124m",
+    "Destroyer": "\033[38;5;210m",
+}
+
+
+def ship_color(ship_name, friendly):
+    """Friendly ships stay in blue. Enemy ships stay in red."""
+    palette = FRIENDLY_SHIP_COLORS if friendly else ENEMY_SHIP_COLORS
+    return palette.get(ship_name, "\033[97m")
+
+
+def paint(text, color):
+    return f"{color}{text}{RESET}"
+
+
+def print_fleet_board(board, fleet, friendly=True, hide_ships=False):
+    """Color each placed ship so the five hulls can be told apart.
+
+    hide_ships covers unhit ship cells with water. Hits and misses stay
+    visible, so an opponent's placement is not shown at the start of battle.
+    """
+    color_at = {}
+    for ship in fleet:
+        color = ship_color(ship.ship_name, friendly)
+        for cell in ship.coordinates:
+            color_at[tuple(cell)] = color
+
+    size = len(board)
+    print("   " + " ".join(str(i) for i in range(size)))
+    print("  " + "-" * (size * 2 + 1))
+
+    for row_number, row in enumerate(board):
+        pieces = []
+        for col, cell in enumerate(row):
+            if hide_ships and cell == SHIP:
+                pieces.append(EMPTY)
+                continue
+
+            color = color_at.get((row_number, col))
+            if color is None:
+                pieces.append(cell)
+            else:
+                pieces.append(paint(cell, color))
+        print(f"{row_number} | " + " ".join(pieces))
+
+
+def print_ship_legend(fleet, friendly):
+    """Show which color belongs to which ship."""
+    side = "Friendly fleet: blue" if friendly else "Enemy fleet: red"
+    print(f"\n{side}")
+    for ship in fleet:
+        color = ship_color(ship.ship_name, friendly)
+        print(f"  {paint('S', color)} {paint(ship.ship_name, color)} ({ship.size})")
+
+
+def setup_fleet(
+    player_name: str,
+    board: list[list[str]],
+    fleet: list[Ship],
+    confirm_place=None,
+    confirm_undo=None,
+    confirm_done=None,
+):
     """Place the fleet. Undo is available only in this phase.
 
     U pops the last ship off the placement stack so a mistake can be
     corrected before the battle starts. Once this function returns, that
     stack is gone and undo can no longer be used.
+
+    confirm_place, confirm_undo, and confirm_done are optional. The online
+    client uses them to send each change to the server and wait for the
+    reply before the local board keeps that change.
     """
     session = PlacementBoard(BOARD_SIZE)
     confirmations = []
     error_message = ""
     index = 0
+    friendly = player_name != "Player 2"
 
     def show_placement():
         clear_screen()
 
         print(f"SHIP PLACEMENT: {player_name}\n")
-        print_board(board, show_ships=True)
+        print_fleet_board(board, fleet, friendly)
+        print_ship_legend(fleet, friendly)
         print(f"\nShips placed: {session.depth()} of {len(fleet)}")
 
         for message in confirmations:
-            print(message)
+            colored = message
+            for ship in fleet:
+                if ship.ship_name in message:
+                    colored = paint(message, ship_color(ship.ship_name, friendly))
+                    break
+            print(colored)
 
         if error_message:
             print(f"\n{error_message}")
 
     def undo_last_ship():
-        """Undo one placement. Returns False when the stack is empty."""
+        """Undo one placement. Returns None when the stack is empty.
+
+        Online play asks the server to pop first. The local stack is
+        popped only after the server accepts, so the two sides stay matched.
+        """
+        nonlocal error_message
+
+        if confirm_undo is not None:
+            allowed, reason = confirm_undo()
+            if not allowed:
+                error_message = reason
+                return False
+
         move = session.undo(board, fleet)
         if move is None:
-            return False
+            return None
 
         if confirmations:
             confirmations.pop()
@@ -201,12 +313,19 @@ def setup_fleet(player_name: str, board: list[list[str]], fleet: list[Ship]):
             choice = input("U or Enter: ").strip()
 
             if choice == "":
+                if confirm_done is not None:
+                    allowed, reason = confirm_done()
+                    if not allowed:
+                        error_message = reason
+                        continue
                 break
 
             if choice.upper() == "U":
                 move = undo_last_ship()
                 if move is None:
                     error_message = "Nothing to undo."
+                elif move is False:
+                    pass
                 else:
                     index -= 1
                     error_message = (
@@ -219,7 +338,11 @@ def setup_fleet(player_name: str, board: list[list[str]], fleet: list[Ship]):
 
         ship = fleet[index]
         show_placement()
-        print(f"\nPlacing: {ship.ship_name} (Size: {ship.size})")
+        ship_label = paint(
+            f"Placing: {ship.ship_name} (Size: {ship.size})",
+            ship_color(ship.ship_name, friendly),
+        )
+        print(f"\n{ship_label}")
 
         if session.depth() > 0:
             print("Type U if the previous ship was a mistake.")
@@ -233,6 +356,8 @@ def setup_fleet(player_name: str, board: list[list[str]], fleet: list[Ship]):
                 move = undo_last_ship()
                 if move is None:
                     error_message = "No ship has been placed yet."
+                elif move is False:
+                    pass
                 else:
                     index -= 1
                     error_message = (
@@ -252,6 +377,15 @@ def setup_fleet(player_name: str, board: list[list[str]], fleet: list[Ship]):
             accepted, reason = session.place(
                 ship, board, row, col, orientation
             )
+
+            if accepted and confirm_place is not None:
+                remote_ok, remote_reason = confirm_place(
+                    ship, row, col, orientation
+                )
+                if not remote_ok:
+                    session.undo(board, fleet)
+                    accepted = False
+                    reason = remote_reason
 
             if accepted:
                 confirmations.append(
