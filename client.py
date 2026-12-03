@@ -4,6 +4,7 @@ import sys
 
 from board import create_board
 from ship import create_fleet, setup_fleet
+from PlayerAttack import PlayerAttack
 
 HOST = "127.0.0.1"
 PORT = 5000
@@ -62,6 +63,8 @@ def start_client():
 
         # Create the local board. Each ship is sent to the server as it is placed.
         player_board = create_board()
+        enemy_board = create_board()
+        player_attack = PlayerAttack()
         player_ships = create_fleet()
 
         def confirm_place(ship, row, col, orientation):
@@ -112,23 +115,20 @@ def start_client():
                 print("\n" + data["message"])
 
                 if data["your_turn"]:
-                    row, col = get_attack_coordinates()
+                    attack_message = player_attack.create_attack_message(
+                        enemy_board
+                    )
 
-                    send_json(client, {
-                        "action": "attack",
-                        "row": row,
-                        "col": col
-                    })
+                    send_json(client, attack_message)
 
             elif message_type == "attack_result":
-                if data["status"] == "error":
-                    print("\n" + data["message"])
-                else:
-                    print(
-                        f"\n{data['attacker']} attacked "
-                        f"({data['row']}, {data['col']}): "
-                        f"{data['result']}"
-                    )
+
+                player_attack.handle_attack_result(
+                    data,
+                    player_name,
+                    player_board,
+                    enemy_board
+                )
 
             elif message_type == "game_over":
                 print("\n" + data["message"])

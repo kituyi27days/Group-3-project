@@ -75,7 +75,7 @@ class PlayerAttack:
 
         if self.show_history:
             self.display_attack_history()
-            
+
         choice = input(
             "Press H for an attack hint or Enter to continue: "
         ).lower().strip()
@@ -280,8 +280,75 @@ class PlayerAttack:
         print("\n--- Attack Hint ---")
         print(f"Recommended row: {row}")
         print(f"Recommended column: {column}")
-    
 
+    def create_attack_message(self, board):
+
+        if self.show_history:
+            self.display_attack_history()
+
+        choice = input(
+            "Press H for a hint or Enter to continue: "
+        ).lower().strip()
+
+        if choice == "h":
+            self.display_attack_hint(board)
+
+        while True:
+
+            row, col = self.get_attack_coordinates()
+
+            if self.already_attacked(row, col):
+                print("You already attacked this position.")
+
+            else:
+                return {
+                    "action": "attack",
+                    "row": row,
+                    "col": col
+                }
+
+    def handle_attack_result(
+        self, data, player_name, player_board, enemy_board
+    ):
+
+        if data["status"] == "error":
+            print(data["message"])
+            return
+
+        row = data["row"]
+        col = data["col"]
+        result = data["result"]
+
+        if result == "Hit!":
+            marker = HIT
+        else:
+            marker = MISS
+
+        if data["attacker"] == player_name:
+
+            if self.already_attacked(row, col):
+                return
+
+            enemy_board[row][col] = marker
+
+            self.record_attack(row, col)
+
+            if marker == HIT:
+                self.hits += 1
+            else:
+                self.misses += 1
+
+            self.attack_stack.push(
+                row, col, result.rstrip("!")
+            )
+
+        else:
+            player_board[row][col] = marker
+
+        print(
+            f"{data['attacker']} attacked "
+            f"({row}, {col}): {result}"
+        )
 
 
 
