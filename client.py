@@ -1,14 +1,18 @@
 import socket
 import json
 import sys
+import threading
+import queue
 
 from board import create_board
 from ship import create_fleet, setup_fleet
 from PlayerAttack import PlayerAttack
 
 HOST = "127.0.0.1"
-PORT = 5000
+PORT = 5001
 
+reader = None
+receiver_thread = None
 
 def send_json(connection, data):
     message = json.dumps(data) + "\n"
@@ -37,6 +41,27 @@ def get_attack_coordinates():
 
         except ValueError:
             print("Please enter numbers only.")
+
+def receive_game_messages(reader, message_queue):
+
+    while True:
+
+        try:
+            data = receive_json(reader)
+
+            message_queue.put(data)
+
+            if data.get("type") == "game_over":
+                return
+
+        except (ConnectionError, OSError, ValueError) as error:
+
+            message_queue.put({
+                "type": "connection_error",
+                "message": str(error)
+            })
+
+            return
 
 
 def start_client():
@@ -106,9 +131,19 @@ def start_client():
         ready_message = receive_json(reader)
         print("\n" + ready_message["message"])
 
+        message_queue = queue.Queue()
+
+        receiver_thread = threading.Thread(
+            target=receive_game_messages,
+            args=(reader, message_queue),
+            daemon=True
+        )
+
+        receiver_thread.start()
+
         # Online game loop.
         while True:
-            data = receive_json(reader)
+            data = message_queue.get()
             message_type = data.get("type")
 
             if message_type == "turn":
@@ -132,6 +167,10 @@ def start_client():
 
             elif message_type == "game_over":
                 print("\n" + data["message"])
+                
+            elif message_type == "connection_error":
+
+                print(data["message"])
                 break
 
             else:
@@ -144,6 +183,18 @@ def start_client():
         print(f"Connection error: {error}")
 
     finally:
+
+        try:
+            client.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
+
+        if receiver_thread is not None:
+            receiver_thread.join()
+
+        if reader is not None:
+            reader.close()
+
         client.close()
 
 

@@ -10,7 +10,7 @@ from ship import create_fleet, setup_computer_fleet
 from Computer import ComputerOpponent
 
 HOST = "0.0.0.0"
-PORT = 5000
+PORT = 5001
 
 BOARD_SIZE = 10
 EMPTY = "~"
@@ -79,9 +79,13 @@ def send_turn_message(clients, current_player):
 
 def start_server():
     server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    server.bind((HOST, PORT))
-    server.listen(2)
 
+    server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+
+    server.bind((HOST, PORT))
+
+    server.listen(2)
+    
     print(f"Server started on {HOST}:{PORT}")
     print("Waiting for players...")
 
