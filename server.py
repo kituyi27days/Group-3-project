@@ -7,6 +7,7 @@ import queue
 from board import create_board
 from placement import PlacementBoard, handle_placement_message
 from ship import create_fleet
+from Computer import ComputerOpponent
 
 HOST = "0.0.0.0"
 PORT = 5000
@@ -89,20 +90,55 @@ def start_server():
     message_queue = queue.Queue()
 
     try:
-        # Accept two players.
-        for i in range(2):
+               # Accept the first player.
+        connection, address = server.accept()
+        reader = connection.makefile("r", encoding="utf-8")
+
+        # Receive the selected game mode.
+        join_message = receive_json(reader)
+        game_mode = join_message.get("mode", "player")
+
+        clients.append({
+            "connection": connection,
+            "reader": reader,
+            "name": "Player 1"
+        })
+
+        print(f"Player 1 connected from {address}")
+
+        # Accept a second player for player-versus-player.
+        if game_mode == "player":
+            print("Waiting for the second player...")
+
             connection, address = server.accept()
             reader = connection.makefile("r", encoding="utf-8")
 
-            player_name = f"Player {i + 1}"
+            join_message = receive_json(reader)
 
             clients.append({
                 "connection": connection,
                 "reader": reader,
-                "name": player_name
+                "name": "Player 2"
             })
 
-            print(f"{player_name} connected from {address}")
+            print(f"Player 2 connected from {address}")
+
+        # Accept two players.
+        # for i in range(2):
+        #     connection, address = server.accept()
+        #     reader = connection.makefile("r", encoding="utf-8")
+
+        #     player_name = f"Player {i + 1}"
+
+        #     clients.append({
+        #         "connection": connection,
+        #         "reader": reader,
+        #         "name": player_name
+        #     })
+
+        #     print(f"{player_name} connected from {address}")
+
+
 
         # Tell each client their player identity.
         for client in clients:
