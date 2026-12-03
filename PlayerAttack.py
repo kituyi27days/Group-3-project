@@ -75,6 +75,13 @@ class PlayerAttack:
 
         if self.show_history:
             self.display_attack_history()
+            
+        choice = input(
+            "Press H for an attack hint or Enter to continue: "
+        ).lower().strip()
+
+        if choice == "h":
+            self.display_attack_hint(board)
 
         attack_row, attack_column = self.get_attack_coordinates()
 
@@ -216,6 +223,63 @@ class PlayerAttack:
 
         print("Total attacks:", self.attack_stack.size())
 
+    def get_attack_hint(self, board):
+
+        best_score = -1
+        best_position = None
+        size = len(board)
+
+        directions = [
+            (-1, 0),
+            (1, 0),
+            (0, -1),
+            (0, 1)
+        ]
+
+        for row in range(size):
+            for column in range(size):
+
+                # Skip positions that have already been attacked
+                if board[row][column] in (HIT, MISS):
+                    continue
+
+                score = 0
+
+                # Prioritize positions next to existing hits
+                for dr, dc in directions:
+
+                    new_row = row + dr
+                    new_column = column + dc
+
+                    if 0 <= new_row < size and 0 <= new_column < size:
+
+                        if board[new_row][new_column] == HIT:
+                            score += 10
+
+                # Encourage a checkerboard search pattern
+                if (row + column) % 2 == 0:
+                    score += 1
+
+                # Store the best available attack
+                if score > best_score:
+                    best_score = score
+                    best_position = (row, column)
+
+        return best_position
+    
+    def display_attack_hint(self, board):
+
+        hint = self.get_attack_hint(board)
+
+        if hint is None:
+            print("No available attacks remaining.")
+            return
+
+        row, column = hint
+
+        print("\n--- Attack Hint ---")
+        print(f"Recommended row: {row}")
+        print(f"Recommended column: {column}")
     
 
 
